@@ -5,6 +5,48 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.1](https://github.com/grzegorzfranus/ansible-role-docker/compare/v1.8.0...v1.8.1) (2026-12-29)
+
+
+### Dependencies
+
+* **deps:** bump the minor-and-patch group across 1 directory with 2 updates ([#41](https://github.com/grzegorzfranus/ansible-role-docker/issues/41)) ([d0257bc](https://github.com/grzegorzfranus/ansible-role-docker/commit/d0257bcf9e02d1258c24a3d5580c3148585555cf))
+
+## [1.8.0](https://github.com/grzegorzfranus/ansible-role-docker/compare/v1.7.0...v1.8.0) (2026-12-29)
+
+
+### Features
+
+* **prune:** add stricter limits for the prune under disk pressure ([#48](https://github.com/grzegorzfranus/ansible-role-docker/issues/48)) ([#49](https://github.com/grzegorzfranus/ansible-role-docker/issues/49)) ([c602648](https://github.com/grzegorzfranus/ansible-role-docker/commit/c6026487fa5dd399fd29533421d053aef10bcc00))
+
+## [1.7.0](https://github.com/grzegorzfranus/ansible-role-docker/compare/v1.6.0...v1.7.0) (2026-10-19)
+
+
+### Features
+
+* **prune:** trigger prune when disk usage crosses a threshold ([#45](https://github.com/grzegorzfranus/ansible-role-docker/issues/45)) ([#46](https://github.com/grzegorzfranus/ansible-role-docker/issues/46)) ([7ff20a0](https://github.com/grzegorzfranus/ansible-role-docker/commit/7ff20a045647c0c809babee3834c6a7e4ed69213))
+
+## [1.6.0](https://github.com/grzegorzfranus/ansible-role-docker/compare/v1.5.0...v1.6.0) (2026-09-22)
+
+
+### Features
+
+* **prune:** prune unused volumes older than a configurable age ([#42](https://github.com/grzegorzfranus/ansible-role-docker/issues/42)) ([#43](https://github.com/grzegorzfranus/ansible-role-docker/issues/43)) ([b8136a7](https://github.com/grzegorzfranus/ansible-role-docker/commit/b8136a74eba1cd8b4fc60ebc6ba8cd953f74b32c))
+
+## [1.5.0](https://github.com/grzegorzfranus/ansible-role-docker/compare/v1.4.1...v1.5.0) (2026-08-19)
+
+
+### Features
+
+* **logrotate:** make dateformat configurable ([#39](https://github.com/grzegorzfranus/ansible-role-docker/issues/39)) ([bd44761](https://github.com/grzegorzfranus/ansible-role-docker/commit/bd44761bfaa5d910126ba62e7eb92283575cfcb8))
+
+## [1.4.1](https://github.com/grzegorzfranus/ansible-role-docker/compare/v1.4.0...v1.4.1) (2026-08-07)
+
+
+### Code Refactoring
+
+* **apt:** resolve INJECT_FACTS_AS_VARS and migrate to deb822_repository ([#36](https://github.com/grzegorzfranus/ansible-role-docker/issues/36)) ([ec4a981](https://github.com/grzegorzfranus/ansible-role-docker/commit/ec4a9810e80b154d00f822900576717fdf29c65e))
+
 ## [1.4.0](https://github.com/grzegorzfranus/ansible-role-docker/compare/v1.3.1...v1.4.0) (2026-07-30)
 
 

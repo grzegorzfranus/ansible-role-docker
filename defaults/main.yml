@@ -120,6 +120,8 @@ docker_logrotate_options:
   compress: true
   nocreate: false
   dateext: true
+  # Date suffix appended to rotated log filenames when dateext is enabled
+  dateformat: ".%Y-%m-%d"
   archive_directory_path: "{{ docker_log_directory_path }}"
   copytruncate: true
 
@@ -136,6 +138,25 @@ docker_logrotate_create:
 docker_prune_enabled: false
 docker_prune_frequency: "weekly"  # daily|weekly|monthly
 docker_prune_flags: "--force"
+docker_prune_volumes_enabled: false  # also remove unused volumes older than the minimum age
+docker_prune_volumes_min_age_hours: 24  # age a volume must reach before it may be removed
+# Also run prune when disk usage crosses a threshold, independent of docker_prune_frequency
+docker_prune_disk_threshold_enabled: false
+# Filesystem usage percent (0-100) that triggers an out-of-schedule prune
+docker_prune_disk_threshold_percent: 80
+# Path whose filesystem usage is checked against docker_prune_disk_threshold_percent
+docker_prune_disk_threshold_path: "/"
+# Systemd OnCalendar expression for how often the disk usage check runs
+docker_prune_disk_threshold_schedule: "*:0/15"
+# Flags of docker system prune in the threshold run
+docker_prune_disk_threshold_flags: "{{ docker_prune_flags }}"
+# In the threshold run also remove images that no container uses and that were last pulled, built
+# or tagged at least this many hours ago (0 = off). Unlike the until filter of docker system prune,
+# this keeps an image that a job has just pulled again.
+docker_prune_disk_threshold_images_idle_hours: 0
+# In the threshold run remove unused anonymous volumes already at this age in hours (0 = off).
+# Named volumes keep docker_prune_volumes_min_age_hours. Requires docker_prune_volumes_enabled.
+docker_prune_disk_threshold_anonymous_volumes_min_age_hours: 0
 
 # -----------------------------------------------------------------------------
 # 8. Backup Timer

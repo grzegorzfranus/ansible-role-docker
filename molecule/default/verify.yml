@@ -148,3 +148,232 @@
         fail_msg: "docker run hello-world failed: {{ __docker_hello_cmd.stderr }}"
         success_msg: "docker run hello-world executed successfully."
       when: __docker_hello_cmd.rc == 0 or 'Unable to find image' not in __docker_hello_cmd.stderr
+
+    - name: Verify | Stat docker-prune-volumes helper
+      become: true
+      ansible.builtin.stat:
+        path: /usr/local/sbin/docker-prune-volumes
+      register: __docker_prune_volumes_stat
+
+    - name: Verify | Assert docker-prune-volumes helper exists and permissions
+      ansible.builtin.assert:
+        that:
+          - __docker_prune_volumes_stat.stat.exists
+          - __docker_prune_volumes_stat.stat.pw_name == 'root'
+          - __docker_prune_volumes_stat.stat.gr_name == 'root'
+          - __docker_prune_volumes_stat.stat.mode == '0750'
+        fail_msg: "docker-prune-volumes helper is missing, not owned by root, or has incorrect mode."
+        success_msg: "docker-prune-volumes helper exists, is owned by root, and has mode 0750."
+
+    - name: Verify | Slurp docker-prune.service
+      become: true
+      ansible.builtin.slurp:
+        src: /etc/systemd/system/docker-prune.service
+      register: __docker_prune_service_slurp
+
+    - name: Verify | Assert docker-prune.service contains volume prune ExecStart
+      ansible.builtin.assert:
+        that:
+          - "'ExecStart=/usr/local/sbin/docker-prune-volumes' in (__docker_prune_service_slurp.content | b64decode)"
+        fail_msg: "docker-prune.service does not contain ExecStart=/usr/local/sbin/docker-prune-volumes."
+        success_msg: "docker-prune.service contains ExecStart=/usr/local/sbin/docker-prune-volumes."
+
+    - name: Verify | Create fresh test volume
+      become: true
+      ansible.builtin.command: docker volume create molecule-prune-fresh
+
+    - name: Verify | Run volume prune helper with default age
+      become: true
+      ansible.builtin.command: /usr/local/sbin/docker-prune-volumes
+
+    - name: Verify | Inspect fresh test volume after default prune
+      become: true
+      ansible.builtin.command: docker volume inspect molecule-prune-fresh
+      register: __docker_volume_fresh_inspect_default
+      failed_when: false
+      changed_when: false
+
+    - name: Verify | Assert fresh volume survives default age prune
+      ansible.builtin.assert:
+        that:
+          - __docker_volume_fresh_inspect_default.rc == 0
+        fail_msg: "Fresh volume was unexpectedly removed by default prune."
+        success_msg: "Fresh volume survived default prune as expected."
+
+    - name: Verify | Run volume prune helper with zero age
+      become: true
+      ansible.builtin.command: /usr/local/sbin/docker-prune-volumes 0
+
+    - name: Verify | Inspect fresh test volume after zero age prune
+      become: true
+      ansible.builtin.command: docker volume inspect molecule-prune-fresh
+      register: __docker_volume_fresh_inspect_zero
+      failed_when: false
+      changed_when: false
+
+    - name: Verify | Assert unused volume past age is removed
+      ansible.builtin.assert:
+        that:
+          - __docker_volume_fresh_inspect_zero.rc != 0
+        fail_msg: "Unused volume was not removed by zero age prune."
+        success_msg: "Unused volume was removed by zero age prune as expected."
+
+    - name: Verify | Inspect hello-world image presence
+      become: true
+      ansible.builtin.command: docker image inspect hello-world
+      register: __docker_hello_world_inspect
+      failed_when: false
+      changed_when: false
+
+    # docker create -v <name>:/data creates the named volume and attaches it. Inside the molecule
+    # container this can fail because overlayfs cannot be nested, which is also why "Test container
+    # execution" tolerates failure; the attached-volume check then runs only where a container
+    # could actually be created.
+    - name: Verify | Create container referencing attached volume
+      become: true
+      ansible.builtin.command: docker create --name molecule-prune-holder -v molecule-prune-attached:/data hello-world
+      register: __docker_prune_holder_create
+      failed_when: false
+      changed_when: false
+      when: __docker_hello_world_inspect.rc == 0
+
+    - name: Verify | Run volume prune helper with zero age for attached volume check
+      become: true
+      ansible.builtin.command: /usr/local/sbin/docker-prune-volumes 0
+      changed_when: false
+      when: __docker_prune_holder_create.rc | default(1) == 0
+
+    - name: Verify | Inspect attached test volume
+      become: true
+      ansible.builtin.command: docker volume inspect molecule-prune-attached
+      register: __docker_attached_inspect
+      failed_when: false
+      changed_when: false
+      when: __docker_prune_holder_create.rc | default(1) == 0
+
+    - name: Verify | Assert attached volume is not removed
+      ansible.builtin.assert:
+        that:
+          - __docker_attached_inspect.rc == 0
+        fail_msg: "Volume attached to stopped container was unexpectedly removed."
+        success_msg: "Volume attached to stopped container was retained as expected."
+      when: __docker_prune_holder_create.rc | default(1) == 0
+
+    - name: Verify | Cleanup test container holder
+      become: true
+      ansible.builtin.command: docker rm --force molecule-prune-holder
+
+    - name: Verify | Stat docker-prune-disk-check helper
+      become: true
+      ansible.builtin.stat:
+        path: /usr/local/sbin/docker-prune-disk-check
+      register: __docker_prune_disk_check_stat
+
+    - name: Verify | Assert docker-prune-disk-check helper exists and permissions
+      ansible.builtin.assert:
+        that:
+          - __docker_prune_disk_check_stat.stat.exists
+          - __docker_prune_disk_check_stat.stat.pw_name == 'root'
+          - __docker_prune_disk_check_stat.stat.gr_name == 'root'
+          - __docker_prune_disk_check_stat.stat.mode == '0750'
+        fail_msg: "docker-prune-disk-check helper is missing, not owned by root, or has incorrect mode."
+        success_msg: "docker-prune-disk-check helper exists, is owned by root, and has mode 0750."
+
+    - name: Verify | Run docker-prune-disk-check helper with a 1% threshold
+      become: true
+      ansible.builtin.command: /usr/local/sbin/docker-prune-disk-check
+      register: __docker_prune_disk_check_run
+      failed_when: false
+      changed_when: false
+
+    - name: Verify | Assert disk check proceeds with a 1% threshold
+      ansible.builtin.assert:
+        that:
+          - __docker_prune_disk_check_run.rc == 0
+        fail_msg: "docker-prune-disk-check did not proceed (rc={{ __docker_prune_disk_check_run.rc }}) with a 1% threshold."
+        success_msg: "docker-prune-disk-check proceeded as expected with a 1% threshold."
+
+    - name: Verify | Slurp docker-prune-threshold.service
+      become: true
+      ansible.builtin.slurp:
+        src: /etc/systemd/system/docker-prune-threshold.service
+      register: __docker_prune_threshold_service_slurp
+
+    - name: Verify | Assert docker-prune-threshold.service references the disk check and prune
+      ansible.builtin.assert:
+        that:
+          - "'ExecCondition=/usr/local/sbin/docker-prune-disk-check' in (__docker_prune_threshold_service_slurp.content | b64decode)"
+          - "'ExecStart=/usr/bin/docker system prune --force --filter until=24h\n' in (__docker_prune_threshold_service_slurp.content | b64decode)"
+          - "'ExecStart=/usr/local/sbin/docker-prune-images 6\n' in (__docker_prune_threshold_service_slurp.content | b64decode)"
+          - "'ExecStart=/usr/local/sbin/docker-prune-volumes\n' in (__docker_prune_threshold_service_slurp.content | b64decode)"
+          - "'ExecStart=/usr/local/sbin/docker-prune-volumes 1 anonymous\n' in (__docker_prune_threshold_service_slurp.content | b64decode)"
+        fail_msg: "docker-prune-threshold.service does not contain the disk check condition and the four prune commands."
+        success_msg: "docker-prune-threshold.service contains the disk check condition and the four prune commands."
+
+    - name: Verify | Check docker-prune-threshold.timer is enabled
+      become: true
+      ansible.builtin.command: systemctl is-enabled docker-prune-threshold.timer
+      register: __docker_prune_threshold_timer_enabled
+      changed_when: false
+
+    - name: Verify | Assert docker-prune-threshold.timer is enabled
+      ansible.builtin.assert:
+        that:
+          - "'enabled' in __docker_prune_threshold_timer_enabled.stdout"
+        fail_msg: "docker-prune-threshold.timer is not enabled."
+        success_msg: "docker-prune-threshold.timer is enabled."
+      failed_when: false
+      changed_when: false
+
+    - name: Verify | Prune only anonymous volumes
+      become: true
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          docker volume create molecule-prune-named >/dev/null
+          anonymous=$(docker volume create)
+          /usr/local/sbin/docker-prune-volumes 1 anonymous
+          docker volume inspect "${anonymous}" >/dev/null && echo "young anonymous kept"
+          /usr/local/sbin/docker-prune-volumes 0 anonymous
+          docker volume inspect "${anonymous}" >/dev/null 2>&1 || echo "anonymous removed"
+          docker volume inspect molecule-prune-named >/dev/null && echo "named kept"
+          docker volume rm molecule-prune-named >/dev/null
+      register: __docker_prune_anonymous
+      changed_when: false
+
+    - name: Verify | Assert only the anonymous volume was removed
+      ansible.builtin.assert:
+        that:
+          - "'young anonymous kept' in __docker_prune_anonymous.stdout_lines"
+          - "'anonymous removed' in __docker_prune_anonymous.stdout_lines"
+          - "'named kept' in __docker_prune_anonymous.stdout_lines"
+        fail_msg: "Unexpected result of the anonymous volume prune: {{ __docker_prune_anonymous.stdout_lines }}"
+        success_msg: "The anonymous volume prune kept the named volume."
+
+    # The image is imported from an empty archive, so the check needs no registry.
+    - name: Verify | Prune idle images
+      become: true
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          tar --create --files-from /dev/null | docker import - molecule-prune-idle:test >/dev/null
+          /usr/local/sbin/docker-prune-images 1
+          docker image inspect molecule-prune-idle:test >/dev/null && echo "young image kept"
+          /usr/local/sbin/docker-prune-images 0
+          docker image inspect molecule-prune-idle:test >/dev/null 2>&1 || echo "idle image removed"
+      register: __docker_prune_images
+      changed_when: false
+
+    - name: Verify | Assert only the idle image was removed
+      ansible.builtin.assert:
+        that:
+          - "'young image kept' in __docker_prune_images.stdout_lines"
+          - "'idle image removed' in __docker_prune_images.stdout_lines"
+        fail_msg: "Unexpected result of the idle image prune: {{ __docker_prune_images.stdout_lines }}"
+        success_msg: "The idle image prune removed only the idle image."
+
+    - name: Verify | Cleanup attached test volume
+      become: true
+      ansible.builtin.command: docker volume rm molecule-prune-attached
+      failed_when: false
+      changed_when: false

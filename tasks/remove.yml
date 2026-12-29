@@ -27,6 +27,16 @@
   when:
     - ansible_facts['service_mgr'] == 'systemd'
 
+- name: Docker | remove | Stop and disable prune threshold timer
+  become: true
+  ansible.builtin.systemd_service:
+    name: docker-prune-threshold.timer
+    state: stopped
+    enabled: false
+  failed_when: false
+  when:
+    - ansible_facts['service_mgr'] == 'systemd'
+
 - name: Docker | remove | Stop and disable backup timer
   become: true
   ansible.builtin.systemd_service:
@@ -39,12 +49,8 @@
 
 - name: Docker | remove | Remove apt repository
   become: true
-  ansible.builtin.apt_repository:
-    repo: >-
-      deb [arch={{ __docker_apt_arch }} signed-by=/etc/apt/keyrings/docker.asc]
-      https://download.docker.com/linux/{{ 'ubuntu' if ansible_facts.distribution | lower == 'ubuntu' else 'debian' }}
-      {{ __docker_apt_codename }} stable
-    filename: docker
+  ansible.builtin.deb822_repository:
+    name: docker
     state: absent
   when:
     - ansible_facts['os_family'] == 'Debian'
@@ -123,6 +129,33 @@
   loop:
     - /etc/systemd/system/docker-prune.service
     - /etc/systemd/system/docker-prune.timer
+
+- name: Docker | remove | Remove volume prune helper
+  become: true
+  ansible.builtin.file:
+    path: /usr/local/sbin/docker-prune-volumes
+    state: absent
+
+- name: Docker | remove | Remove idle image prune helper
+  become: true
+  ansible.builtin.file:
+    path: /usr/local/sbin/docker-prune-images
+    state: absent
+
+- name: Docker | remove | Remove prune threshold systemd units
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/docker-prune-threshold.service
+    - /etc/systemd/system/docker-prune-threshold.timer
+
+- name: Docker | remove | Remove disk check helper
+  become: true
+  ansible.builtin.file:
+    path: /usr/local/sbin/docker-prune-disk-check
+    state: absent
 
 - name: Docker | remove | Remove backup systemd units
   become: true
