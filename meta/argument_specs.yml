@@ -302,6 +302,20 @@ argument_specs:
         type: str
         default: "*:0/15"
 
+      docker_prune_disk_threshold_flags:
+        description: "Flags of docker system prune in the threshold run; defaults to docker_prune_flags"
+        type: str
+
+      docker_prune_disk_threshold_images_idle_hours:
+        description: "In the threshold run also remove unused images last pulled, built or tagged at least this many hours ago; 0 turns it off"
+        type: int
+        default: 0
+
+      docker_prune_disk_threshold_anonymous_volumes_min_age_hours:
+        description: "In the threshold run remove unused anonymous volumes already at this age in hours; 0 turns it off; requires docker_prune_volumes_enabled"
+        type: int
+        default: 0
+
       # Backup
       docker_backup_enabled:
         description: "Enable systemd backup timer"

@@ -51,3 +51,6 @@
         # deterministically in the test container.
         docker_prune_disk_threshold_enabled: true
         docker_prune_disk_threshold_percent: 1
+        docker_prune_disk_threshold_flags: "--force --filter until=24h"
+        docker_prune_disk_threshold_images_idle_hours: 6
+        docker_prune_disk_threshold_anonymous_volumes_min_age_hours: 1

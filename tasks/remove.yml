@@ -136,6 +136,12 @@
     path: /usr/local/sbin/docker-prune-volumes
     state: absent
 
+- name: Docker | remove | Remove idle image prune helper
+  become: true
+  ansible.builtin.file:
+    path: /usr/local/sbin/docker-prune-images
+    state: absent
+
 - name: Docker | remove | Remove prune threshold systemd units
   become: true
   ansible.builtin.file:
