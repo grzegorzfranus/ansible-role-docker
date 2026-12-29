@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.1](https://github.com/grzegorzfranus/ansible-role-docker/compare/v1.8.0...v1.8.1) (2026-12-29)
+
+
+### Dependencies
+
+* **deps:** bump the minor-and-patch group across 1 directory with 2 updates ([#41](https://github.com/grzegorzfranus/ansible-role-docker/issues/41)) ([d0257bc](https://github.com/grzegorzfranus/ansible-role-docker/commit/d0257bcf9e02d1258c24a3d5580c3148585555cf))
+
 ## [1.8.0](https://github.com/grzegorzfranus/ansible-role-docker/compare/v1.7.0...v1.8.0) (2026-12-29)
 
 
