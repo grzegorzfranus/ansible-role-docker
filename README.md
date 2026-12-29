@@ -233,10 +233,15 @@ creation settings.
 | `docker_prune_disk_threshold_percent` | Filesystem usage percent (0-100) that triggers an out-of-schedule prune | `80` |
 | `docker_prune_disk_threshold_path` | Path whose filesystem usage is checked against `docker_prune_disk_threshold_percent` | `"/"` |
 | `docker_prune_disk_threshold_schedule` | Systemd OnCalendar expression for how often the disk usage check runs | `"*:0/15"` |
+| `docker_prune_disk_threshold_flags` | Flags of `docker system prune` in the threshold run | `docker_prune_flags` |
+| `docker_prune_disk_threshold_images_idle_hours` | In the threshold run also remove images that no container uses and that were last pulled, built or tagged at least this many hours ago (`0` = off) | `0` |
+| `docker_prune_disk_threshold_anonymous_volumes_min_age_hours` | In the threshold run remove unused anonymous volumes already at this age in hours (`0` = off, requires `docker_prune_volumes_enabled`) | `0` |
 
 > ⚠️ **Note:** `docker system prune` never removes volumes unless `--volumes` is in `docker_prune_flags`, and its `until` filter does not apply to volumes, so `--volumes` removes every unused volume immediately. For an age-based window, keep `--volumes` out of the flags and set `docker_prune_volumes_enabled: true`: the timer then also runs `/usr/local/sbin/docker-prune-volumes`, which removes only volumes that no container references and that are older than `docker_prune_volumes_min_age_hours`.
 
 > ⚠️ **Note:** When `docker_prune_disk_threshold_enabled: true`, a dedicated `docker-prune-threshold.timer` runs frequently (default every 15 minutes via `docker_prune_disk_threshold_schedule`) and only actually prunes when disk usage at `docker_prune_disk_threshold_path` is at or above `docker_prune_disk_threshold_percent`, acting as a faster complement to the calendar-based `docker_prune_frequency` timer which stays as a safety-net floor.
+
+> ⚠️ **Note:** To make the threshold run stricter on a host with running CI jobs, do not lower `until` in `docker_prune_disk_threshold_flags` together with `--all`: that filter compares the time an image first appeared on the host, so it also removes an image that a job has just pulled again. Leave `--all` out of these flags and set `docker_prune_disk_threshold_images_idle_hours`, which counts from the last pull. Unused named volumes are always kept for `docker_prune_volumes_min_age_hours`, because a job may attach them again; only anonymous volumes can have a shorter age.
 
 ### Backup Timer
 
@@ -433,6 +438,7 @@ ansible-role-docker/
 │   ├── audit.yml            # Audit configuration
 │   └── remove.yml           # Role removal tasks
 ├── templates/
+│   ├── docker-prune-images.sh.j2  # Idle image prune helper
 │   ├── docker/              # Docker daemon templates
 │   │   └── daemon.json.j2
 │   ├── logrotate/           # Logrotate templates

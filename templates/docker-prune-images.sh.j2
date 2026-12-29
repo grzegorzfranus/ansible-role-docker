@@ -1,0 +1,42 @@
+#!/bin/bash
+{{ ansible_managed | comment }}
+#
+# Removes Docker images that no container uses and that were last pulled, built or tagged at
+# least MIN_IDLE_HOURS ago. docker system prune cannot do this: its until filter compares the
+# time an image first appeared on the host, so it also removes an image that a job has just
+# pulled again.
+#
+# Usage: docker-prune-images MIN_IDLE_HOURS
+set -euo pipefail
+
+min_idle_hours="${1:-}"
+if ! [[ "${min_idle_hours}" =~ ^[0-9]+$ ]]; then
+  echo "docker-prune-images: MIN_IDLE_HOURS must be a non-negative integer, got '${min_idle_hours}'" >&2
+  exit 2
+fi
+
+cutoff=$(( $(date +%s) - min_idle_hours * 3600 ))
+removed=0
+kept=0
+
+while IFS= read -r reference; do
+  if [[ -z "${reference}" ]]; then
+    continue
+  fi
+  # Read right before the removal: a pull in the meantime moves this time forward.
+  tagged=$(docker image inspect --format '{% raw %}{{ .Metadata.LastTagTime.Unix }}{% endraw %}' "${reference}" 2>/dev/null) || continue
+  # Docker reports the year 1 when it does not know the time; keep such an image.
+  if (( tagged <= 0 || tagged > cutoff )); then
+    kept=$(( kept + 1 ))
+    continue
+  fi
+  # Without --force Docker refuses to remove an image that a container, running or stopped, uses.
+  if docker image rm "${reference}" >/dev/null 2>&1; then
+    echo "deleted: ${reference} (last pulled, built or tagged $(date -d "@${tagged}" --iso-8601=seconds))"
+    removed=$(( removed + 1 ))
+  else
+    kept=$(( kept + 1 ))
+  fi
+done < <(docker image ls --all --no-trunc --format '{% raw %}{{ .ID }}{% endraw %}' | sort -u | xargs --no-run-if-empty docker image inspect --format '{% raw %}{{ if .RepoTags }}{{ range .RepoTags }}{{ println . }}{{ end }}{{ else }}{{ .Id }}{{ end }}{% endraw %}')
+
+echo "Idle images removed: ${removed}, kept (used or younger than ${min_idle_hours}h): ${kept}"
