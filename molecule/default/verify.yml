@@ -303,9 +303,12 @@
       ansible.builtin.assert:
         that:
           - "'ExecCondition=/usr/local/sbin/docker-prune-disk-check' in (__docker_prune_threshold_service_slurp.content | b64decode)"
-          - "'ExecStart=/usr/bin/docker system prune' in (__docker_prune_threshold_service_slurp.content | b64decode)"
-        fail_msg: "docker-prune-threshold.service does not reference the disk check condition or docker system prune."
-        success_msg: "docker-prune-threshold.service references the disk check condition and docker system prune."
+          - "'ExecStart=/usr/bin/docker system prune --force --filter until=24h\n' in (__docker_prune_threshold_service_slurp.content | b64decode)"
+          - "'ExecStart=/usr/local/sbin/docker-prune-images 6\n' in (__docker_prune_threshold_service_slurp.content | b64decode)"
+          - "'ExecStart=/usr/local/sbin/docker-prune-volumes\n' in (__docker_prune_threshold_service_slurp.content | b64decode)"
+          - "'ExecStart=/usr/local/sbin/docker-prune-volumes 1 anonymous\n' in (__docker_prune_threshold_service_slurp.content | b64decode)"
+        fail_msg: "docker-prune-threshold.service does not contain the disk check condition and the four prune commands."
+        success_msg: "docker-prune-threshold.service contains the disk check condition and the four prune commands."
 
     - name: Verify | Check docker-prune-threshold.timer is enabled
       become: true
@@ -321,6 +324,53 @@
         success_msg: "docker-prune-threshold.timer is enabled."
       failed_when: false
       changed_when: false
+
+    - name: Verify | Prune only anonymous volumes
+      become: true
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          docker volume create molecule-prune-named >/dev/null
+          anonymous=$(docker volume create)
+          /usr/local/sbin/docker-prune-volumes 1 anonymous
+          docker volume inspect "${anonymous}" >/dev/null && echo "young anonymous kept"
+          /usr/local/sbin/docker-prune-volumes 0 anonymous
+          docker volume inspect "${anonymous}" >/dev/null 2>&1 || echo "anonymous removed"
+          docker volume inspect molecule-prune-named >/dev/null && echo "named kept"
+          docker volume rm molecule-prune-named >/dev/null
+      register: __docker_prune_anonymous
+      changed_when: false
+
+    - name: Verify | Assert only the anonymous volume was removed
+      ansible.builtin.assert:
+        that:
+          - "'young anonymous kept' in __docker_prune_anonymous.stdout_lines"
+          - "'anonymous removed' in __docker_prune_anonymous.stdout_lines"
+          - "'named kept' in __docker_prune_anonymous.stdout_lines"
+        fail_msg: "Unexpected result of the anonymous volume prune: {{ __docker_prune_anonymous.stdout_lines }}"
+        success_msg: "The anonymous volume prune kept the named volume."
+
+    # The image is imported from an empty archive, so the check needs no registry.
+    - name: Verify | Prune idle images
+      become: true
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          tar --create --files-from /dev/null | docker import - molecule-prune-idle:test >/dev/null
+          /usr/local/sbin/docker-prune-images 1
+          docker image inspect molecule-prune-idle:test >/dev/null && echo "young image kept"
+          /usr/local/sbin/docker-prune-images 0
+          docker image inspect molecule-prune-idle:test >/dev/null 2>&1 || echo "idle image removed"
+      register: __docker_prune_images
+      changed_when: false
+
+    - name: Verify | Assert only the idle image was removed
+      ansible.builtin.assert:
+        that:
+          - "'young image kept' in __docker_prune_images.stdout_lines"
+          - "'idle image removed' in __docker_prune_images.stdout_lines"
+        fail_msg: "Unexpected result of the idle image prune: {{ __docker_prune_images.stdout_lines }}"
+        success_msg: "The idle image prune removed only the idle image."
 
     - name: Verify | Cleanup attached test volume
       become: true

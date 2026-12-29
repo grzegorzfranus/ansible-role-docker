@@ -5,8 +5,9 @@
 # MIN_AGE_HOURS ago. docker system prune cannot do this: its until filter does not apply
 # to volumes, and --volumes removes every unused volume regardless of age.
 #
-# Usage: docker-prune-volumes [MIN_AGE_HOURS]
-# MIN_AGE_HOURS defaults to {{ docker_prune_volumes_min_age_hours }}.
+# Usage: docker-prune-volumes [MIN_AGE_HOURS] [all|anonymous]
+# MIN_AGE_HOURS defaults to {{ docker_prune_volumes_min_age_hours }}. With "anonymous" only volumes without a name of their own are
+# removed: Docker creates them together with a container, so no later container uses them again.
 set -euo pipefail
 
 min_age_hours="${1:-{{ docker_prune_volumes_min_age_hours }}}"
@@ -14,6 +15,20 @@ if ! [[ "${min_age_hours}" =~ ^[0-9]+$ ]]; then
   echo "docker-prune-volumes: MIN_AGE_HOURS must be a non-negative integer, got '${min_age_hours}'" >&2
   exit 2
 fi
+
+filters=(--filter dangling=true)
+label="Unused volumes"
+case "${2:-all}" in
+  all) ;;
+  anonymous)
+    filters+=(--filter label=com.docker.volume.anonymous)
+    label="Unused anonymous volumes"
+    ;;
+  *)
+    echo "docker-prune-volumes: the second argument must be 'all' or 'anonymous', got '$2'" >&2
+    exit 2
+    ;;
+esac
 
 cutoff=$(( $(date +%s) - min_age_hours * 3600 ))
 removed=0
@@ -33,6 +48,6 @@ while IFS= read -r volume; do
   else
     kept=$(( kept + 1 ))
   fi
-done < <(docker volume ls --quiet --filter dangling=true)
+done < <(docker volume ls --quiet "${filters[@]}")
 
-echo "Unused volumes removed: ${removed}, kept (younger than ${min_age_hours}h): ${kept}"
+echo "${label} removed: ${removed}, kept (younger than ${min_age_hours}h): ${kept}"
